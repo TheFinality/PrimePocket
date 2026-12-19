@@ -1,0 +1,29 @@
+name: Build iPhone app
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile for a physical iPhone
+        run: |
+          set -eu
+          dest=Payload/PrimePocket.app
+          mkdir -p "$dest"
+          plutil -lint Info.plist
+          cp Info.plist "$dest/"
+          xcrun --sdk iphoneos swiftc -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -swift-version 5 -target arm64-apple-ios16.0 -parse-as-library -O -module-name PrimePocket Relay.swift -o "$dest/PrimePocket"
+          codesign --force --sign - --timestamp=none "$dest"
+          codesign --verify "$dest"
+          zip -qr PrimePocket.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrimePocket
+          path: PrimePocket.ipa
+          retention-days: 1
